@@ -1,81 +1,28 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <meta charset="UTF-8">
-    <title>Mon Jeu et ses Règles</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            gap: 20px;
-            background-color: #f4f4f9;
-        }
-        .regles {
-            width: 30%;
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-        }
-        .conteneur-jeu {
-            width: 70%;
-            height: 85vh; /* Hauteur du jeu sur l'écran */
-        }
-        iframe {
-            width: 100%;
-            height: 100%;
-            border: none;
-            border-radius: 8px;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-        }
-        button { margin: 5px; padding: 8px 12px; cursor: pointer; }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Virtual Mirror</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-
-    <div class="regles">
-        <h2>Règles du jeu</h2>
-            <h3>Instructions:</h3>
-
-            <!-- Link to open in a new tab -->
-            <a href="https://share.google/aimode/wLerv1l7HQ5pM59Um" target="_blank" rel="noopener noreferrer">
-                Open in New Tab
-            </a>
-            <p>or</p>
-            <button onclick="copyLink()">Copy Link</button>
+  <div id="g">
+    <canvas id="c" aria-label="Zone de jeu Virtual Mirror"></canvas>
+    <div class="b" id="z" data-p="1">⏸</div>
+    <div class="b" id="a" data-k="KeyJ">⚔</div>
+    <div class="b" id="j" data-k="Space">▲</div>
+    <div class="b" id="r" data-k="ShiftLeft">↻</div>
+    <div class="b" id="s" data-k="KeyE">✦</div>
+    <div class="b" id="p" data-k="KeyK">🛡</div>
+    <div class="b" id="l" data-k="KeyL">◎</div>
+    <div class="b" id="m" data-k="KeyR">◐</div>
+    <div id="ov">
+      <h1 id="ot">VIRTUAL MIRROR</h1>
+      <p id="od"></p>
+      <button id="go">▶ JOUER</button>
     </div>
-<!-- Button to copy link -->
-
-
-<script>
-function copyLink() {
-    const link = "https://share.google/aimode/wLerv1l7HQ5pM59Um";
-    // Use Clipboard API if available
-    if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(link)
-            .then(() => alert("Link copied to clipboard!"))
-            .catch(err => alert("Failed to copy link: " + err));
-    } else {
-        // Fallback for older browsers
-        const tempInput = document.createElement("input");
-        tempInput.value = link;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand("copy");
-        document.body.removeChild(tempInput);
-        alert("Link copied to clipboard!");
-    }
-}
-</script>
-
-
-<br><br>
-    <div class="conteneur-jeu">
-        <!-- Remplacez "jeu.html" par le nom exact de votre fichier -->
-        <iframe src="virtualmirror/Virtual Mirror - maquette Action RPG.html"></iframe>
-    </div>
-
+  </div>
+  <script src="js/script.js"></script>
 </body>
 </html>

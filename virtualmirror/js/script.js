@@ -10,20 +10,20 @@ const cp=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)/r.widt
 cv.onpointerdown=e=>{if(paused)return;const[x,y]=cp(e);if(e.pointerType!='mouse'&&x<W*.5)stk={id:e.pointerId,ox:x,oy:y,x,y};else drag={id:e.pointerId,x:e.clientX};cv.setPointerCapture(e.pointerId)};
 cv.onpointermove=e=>{if(stk&&e.pointerId==stk.id){const q=cp(e);stk.x=q[0];stk.y=q[1]}else if(drag&&e.pointerId==drag.id){if(mode==3)cam.yaw+=(e.clientX-drag.x)*.008;drag.x=e.clientX}};
 cv.onpointerup=cv.onpointercancel=e=>{if(stk&&e.pointerId==stk.id)stk=null;if(drag&&e.pointerId==drag.id)drag=null};
-const ov=document.getElementById('ov');
+const ov=document.getElementById('ov'),ot=document.getElementById('ot'),od=document.getElementById('od'),go=document.getElementById('go'),pauseButton=document.getElementById('z');
 function show(t,d,b){ot.textContent=t;od.innerHTML=d;go.textContent=b;ov.style.display='flex'}
 const HELP='Déplacement : ZQSD / WASD ou stick tactile (moitié gauche)<br><b>Section 2D</b> : flèches = frapper dans 4 directions · J = frapper<br><b>Section 3D</b> : ←/→ ou glisser = caméra libre · L (maintenir) = verrouiller un ennemi<br>Espace = saut · Maj = roulade (4 dir. en 2D, 360° en 3D) · K = parade (au bon moment = riposte, balles renvoyées)<br>E = nova magique (40 énergie) · R = traverser le miroir (2D ⇄ 3D) · Échap = pause<br>Élimine tous les ennemis, puis entre dans le miroir.';
 function pause(){if(over)return;paused=true;show('PAUSE',HELP,'▶ REPRENDRE')}
-z.onclick=pause;
+pauseButton.onclick=pause;
 go.onclick=()=>{if(over)reset();paused=false;ov.style.display='none'};
 const nrm=a=>Math.atan2(Math.sin(a),Math.cos(a)),snap=a=>nrm(Math.round(a/(PI/2))*PI/2),lA=(a,b,k)=>nrm(a+nrm(b-a)*Math.min(1,k));
-let mode=2,room=1,paused=true,over=false,P,E=[],PR=[],CO=[],TX=[],FX=[],portal=false,gold=0,lock=null,banner=0,flash=0,shk=0,tm=0;
+let mode=2,room=1,paused=true,over=false,P,E=[],PR=[],CO=[],TX=[],FX=[],TR=[],portal=false,gold=0,lock=null,banner=0,flash=0,shk=0,tm=0,trailTimer=0;
 const cam={x:0,y:0,yaw:-PI/2,cx:0,cy:0,z:60};
 const O=[[150,220],[450,220],[300,300]];
 const WL=[];for(let i=X0-16;i<X1+16;i+=40){const e=Math.min(i+40,X1+16);WL.push([i,Y0-16,e,Y0],[i,Y1,e,Y1+16])}
 for(let j=Y0;j<Y1;j+=40){const e=Math.min(j+40,Y1);WL.push([X0-16,j,X0,e],[X1,j,X1+16,e])}
 function reset(){P={x:300,y:380,z:0,vz:0,hp:6,ar:5,en:100,fa:-PI/2,at:0,acd:0,sw:1,cmb:0,cmt:0,roll:0,rdx:0,rdy:-1,pT:-1,pcd:0,inv:0,ht:0,fl:0};room=1;mode=2;gold=0;over=false;lock=null;spawn();banner=2.2}
-function spawn(){E=[];PR=[];CO=[];portal=false;P.x=300;P.y=380;const n=Math.min(8,2+room);
+function spawn(){E=[];PR=[];CO=[];TR=[];trailTimer=0;portal=false;P.x=300;P.y=380;const n=Math.min(8,2+room);
  for(let i=0;i<n;i++){const r=rnd(),k=r<.5?1:(r<.85||room<2)?2:3,hp=k==1?8:k==2?6:20;E.push({x:60+rnd()*480,y:50+rnd()*170,z:0,k,hp,m:hp,st:0,t:0,stun:0,fl:0,kx:0,ky:0,cd:1+rnd()*1.5,dr:rnd()<.5?1:-1,fc:1})}}
 function setMode(m){mode=m;flash=1;banner=2.2;if(m==3)cam.yaw=P.fa;else P.fa=snap(P.fa)}
 function col(e,r){e.x=Math.max(X0+r,Math.min(X1-r,e.x));e.y=Math.max(Y0+r,Math.min(Y1-r,e.y));for(const o of O){const nx=Math.max(o[0]-13,Math.min(o[0]+13,e.x)),ny=Math.max(o[1]-13,Math.min(o[1]+13,e.y));let dx=e.x-nx,dy=e.y-ny,d=Math.hypot(dx,dy);if(d<r){if(d<.01){dx=0;dy=-1;d=1}e.x=nx+dx/d*r;e.y=ny+dy/d*r}}}
@@ -62,6 +62,8 @@ function upd(dt){
  if(J.KeyE&&P.en>=40)nova();
  if(P.roll>0){P.roll-=dt;P.x+=P.rdx*240*dt;P.y+=P.rdy*240*dt}
  else if(mv){let sp=88;if(P.pT>=0)sp*=.35;if(P.at>0)sp*=.6;P.x+=wx*sp*dt;P.y+=wy*sp*dt}
+ if(mv||P.roll>0){trailTimer-=dt;if(trailTimer<=0){const dx=P.roll>0?P.rdx:wx,dy=P.roll>0?P.rdy:wy;TR.push({x:P.x-dx*7,y:P.y-dy*7,vx:-dx*8,vy:-dy*8,t:.34,life:.34,r:3+rnd()*2});trailTimer=.07}}else trailTimer=0;
+ for(const q of TR){q.t-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt}TR=TR.filter(q=>q.t>0);
  col(P,6);P.inv-=dt;P.fl-=dt;P.ht+=dt;if(P.ht>2.5&&P.ar<5){P.ar++;P.ht=1.6}P.en=Math.min(100,P.en+3*dt);
  const dk=Math.pow(.02,dt);
  for(const e of E.slice()){e.fl-=dt;e.x+=e.kx*dt;e.y+=e.ky*dt;e.kx*=dk;e.ky*=dk;
@@ -127,6 +129,7 @@ function render(){
  for(const e of E){const p=pr(e.x,e.y,0);if(p)it.push([dd(p),()=>de(e)])}
  {const p=pr(P.x,P.y,0);if(p)it.push([dd(p),dp])}
  for(const q of CO){const p=pr(q.x,q.y,0);if(p)it.push([dd(p),()=>{const b=pr(q.x,q.y,3+Math.abs(Math.sin(tm*6+q.x))*3);c.fillStyle='#ffd23a';c.fillRect(b[0]-2*b[2],b[1]-2*b[2],4*b[2],4*b[2]);c.fillStyle='#fff6a0';c.fillRect(b[0]-b[2],b[1]-b[2],b[2]*1.5,b[2]*1.5)}])}
+ for(const q of TR){const p=pr(q.x,q.y,2);if(p)it.push([dd(p),()=>{c.fillStyle='rgba(190,205,225,'+(q.t/q.life*.2)+')';c.beginPath();c.ellipse(p[0],p[1],q.r*p[2],q.r*.65*p[2],0,0,2*PI);c.fill()}])}
  for(const q of PR){const p=pr(q.x,q.y,q.z);if(p)it.push([dd(p),()=>{c.fillStyle=q.o?'#6cf':'#ff9a3a';c.beginPath();c.arc(p[0],p[1],3.6*p[2],0,7);c.fill();c.fillStyle='#fff';c.beginPath();c.arc(p[0],p[1],1.5*p[2],0,7);c.fill()}])}
  if(portal){const p=pr(300,80,0);if(p)it.push([dd(p),()=>{const s=p[2],x=p[0],y=p[1];sh(p,12);c.fillStyle='#e8c860';c.beginPath();c.ellipse(x,y-20*s,14*s,22*s,0,0,7);c.fill();c.fillStyle=(tm*4|0)%2?'#9fdcff':'#cfeaff';c.beginPath();c.ellipse(x,y-20*s,11*s,19*s,0,0,7);c.fill();c.fillStyle='#fff';c.fillRect(x-5*s+Math.sin(tm*3)*3*s,y-34*s,2*s,26*s)}])}
  it.sort((a,b)=>a[0]-b[0]);for(const i of it)i[1]();
