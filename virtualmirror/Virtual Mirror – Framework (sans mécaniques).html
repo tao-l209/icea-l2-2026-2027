@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Virtual Mirror – Framework</title>
+<style>
+:root{color-scheme:dark;box-sizing:border-box}
+html,body{height:100%;margin:0;background:#0b0816;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Courier New",monospace}
+body{display:flex;align-items:center;justify-content:center}
+#game{position:relative;width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9}
+canvas{width:100%;height:100%;display:block;image-rendering:pixelated;background:#14102a}
+#ui{position:absolute;inset:0;pointer-events:none}
+.btn{position:absolute;pointer-events:auto;aspect-ratio:1;border-radius:50%;border:.5vmin solid #0b0816;background:#3a4a7a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:3.2vmin;opacity:.88;cursor:pointer;touch-action:none}
+.btn:active{filter:brightness(1.3)}
+</style>
+</head>
+<body>
+<div id="game"><canvas id="c"></canvas><div id="ui"></div></div>
+<script>
+// Gestion des entrées : clavier, pointeur et boutons virtuels (mobile).
+window.VM = window.VM || {};
+VM.Input = class Input {
+  constructor() {
+    this.held = new Set();
+    this.justPressed = new Set();
+    this.actions = new Set();
+    this.axis = { x: 0, y: 0 };
+    this.virtualAxis = { x: 0, y: 0 };
+    this.keymap = {
+      Space: 'jump', KeyJ: 'attack', ShiftLeft: 'roll', KeyK: 'parry',
+      KeyE: 'skill', KeyR: 'toggleView', Escape: 'pause'
+    };
+    addEventListener('keydown', e => {
+      if (['Space', 'Tab'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault();
+      if (!this.held.has(e.code)) this.justPressed.add(e.code);
+      this.held.add(e.code);
+    });
+    addEventListener('keyup', e => this.held.delete(e.code));
+  }
+
+  // Appelé par le moteur à chaque frame : calcule l'axe et les actions.
+  update() {
+    const h = codes => codes.some(c => this.held.has(c));
+    let x = (h(['KeyD', 'ArrowRight']) ? 1 : 0) - (h(['KeyA', 'ArrowLeft']) ? 1 : 0);
+    let y = (h(['KeyS', 'ArrowDown']) ? 1 : 0) - (h(['KeyW', 'ArrowUp']) ? 1 : 0);
+    x += this.virtualAxis.x; y += this.virtualAxis.y;
+    const len = Math.hypot(x, y);
+    if (len > 1) { x /= len; y /= len; }
+    this.axis.x = x; this.axis.y = y;
+
+    this.actions.clear();
+    for (const code of this.justPressed) {
+      const a = this.keymap[code];
+      if (a) this.actions.add(a);
+    }
+    this.justPressed.clear();
+  }
+
+  trigger(action) { this.actions.add(action); }
+  wasPressed(action) { return this.actions.has(action); }
+};
+</script>
+<script>
+// Boucle de jeu et gestion des scènes.
+window.VM = window.VM || {};
+VM.Engine = class Engine {
+  constructor(canvas, width = 480, height = 270) {
+    this.canvas = canvas;
+    canvas.width = width;
+    canvas.height = height;
+    this.width = width;
+    this.height = height;
+    this.ctx = canvas.getContext('2d');
+    this.input = new VM.Input();
+    this.renderer = new VM.Renderer(this.ctx, width, height);
+    this.scenes = new Map();
+    this.current = null;
+    this.time = 0;
+    this._last = performance.now();
+    this._loop = this._loop.bind(this);
+  }
+
+  addScene(name, scene) {
+    this.scenes.set(name, scene);
+    scene.engine = this;
+    return this;
+  }
+
+  switchTo(name, data = {}) {
+    if (this.current) this.current.exit();
+    this.current = this.scenes.get(name);
+    if (!this.current) throw new Error('Scène inconnue : ' + name);
+    this.current.enter(data);
+  }
+
+  start(firstScene) {
+    this.switchTo(firstScene);
+    requestAnimationFrame(this._loop);
+  }
+
+  _loop(now) {
+    const dt = Math.min(0.05, (now - this._last) / 1000); // dt borné
+    this._last = now;
+    this.time += dt;
+    this.input.update();
+    if (this.current) {
+      this.current.update(dt, this.input);
+      this.renderer.clear();
+      this.current.render(this.renderer);
+    }
+    // Les actions sont consommées une fois par frame
+    requestAnimationFrame(this._loop);
+  }
+};
+
+// Scène de base : à étendre pour chaque écran.
+VM.Scene = class Scene {
+  enter() {}
+  exit() {}
+  update() {}
+  render() {}
+};
+</script>
+<script>
+// Rendu canvas : primitives, caméra et projection 2D / pseudo-3D.
+window.VM = window.VM || {};
+VM.Renderer = class Renderer {
+  constructor(ctx, width, height) {
+    this.ctx = ctx;
+    this.width = width;
+    this.height = height;
+    this.camera = { x: 0, y: 0 };
+    this.mode = '2d'; // '2d' : vue du dessus, '3d' : pseudo-perspective
+  }
+
+  clear() {
+    this.ctx.fillStyle = '#14102a';
+    this.ctx.fillRect(0, 0, this.width, this.height);
+  }
+
+  // Projette un point monde (x, y, z) vers l'écran selon le mode courant.
+  project(x, y, z = 0) {
+    const cx = x - this.camera.x;
+    const cy = y - this.camera.y;
+    if (this.mode === '2d') return { x: cx, y: cy - z, s: 1 };
+    const s = 200 / Math.max(40, cy + 200);
+    return { x: this.width / 2 + cx * s, y: this.height * 0.33 + cy * s - z * s, s };
+  }
+
+  rect(x, y, w, h, color) {
+    this.ctx.fillStyle = color;
+    this.ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+
+  text(str, x, y, { color = '#fff', size = 8, align = 'left' } = {}) {
+    const c = this.ctx;
+    c.font = `bold ${size}px "Courier New", monospace`;
+    c.textAlign = align;
+    c.fillStyle = '#000';
+    c.fillText(str, x + 1, y + 1);
+    c.fillStyle = color;
+    c.fillText(str, x, y);
+  }
+
+  bar(x, y, w, h, ratio, color) {
+    this.rect(x, y, w, h, '#1a1426');
+    this.rect(x, y, w * Math.max(0, Math.min(1, ratio)), h, color);
+    this.ctx.strokeStyle = '#000';
+    this.ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  }
+
+  // Sprite placeholder (ombre + disque) pour un point monde.
+  placeholder(x, y, z, radius, color) {
+    const p = this.project(x, y, z);
+    const g = this.project(x, y, 0);
+    const ctx = this.ctx;
+    ctx.fillStyle = 'rgba(0,0,0,.35)';
+    ctx.beginPath();
+    ctx.ellipse(g.x, g.y, radius * g.s, radius * g.s * 0.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, radius * p.s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+};
+</script>
+<script>
+// Interface style Soul Knight : barres haut gauche, infos haut droite,
+// boutons tactiles en bas. Les boutons alimentent l'Input.
+window.VM = window.VM || {};
+VM.HUD = class HUD {
+  constructor(engine) {
+    this.engine = engine;
+    this.stats = { hp: 6, maxHp: 6, armor: 5, maxArmor: 5, energy: 100, maxEnergy: 100 };
+    this.room = 1;
+    this.gold = 0;
+    this.banner = 0;
+    this.bannerText = '';
+    this.root = document.getElementById('ui');
+    this._buildButtons();
+  }
+
+  _buildButtons() {
+    const defs = [
+      { id: 'attack', label: '⚔', css: 'right:3%;bottom:5%;width:15%;background:#c8452e;font-size:5.5vmin' },
+      { id: 'jump', label: '▲', css: 'right:4%;bottom:27%;width:9.5%' },
+      { id: 'roll', label: '↻', css: 'right:15.5%;bottom:24%;width:9.5%;background:#2f7a5a' },
+      { id: 'skill', label: '✦', css: 'right:19%;bottom:5%;width:9.5%;background:#2a62c8' },
+      { id: 'parry', label: '🛡', css: 'right:27%;bottom:19%;width:8%;background:#6a4aa8' },
+      { id: 'toggleView', label: '◐', css: 'right:3%;top:30%;width:8%;background:#a8862a' },
+      { id: 'pause', label: '⏸', css: 'left:82.5%;top:1.5%;width:4%;background:#2a2440' }
+    ];
+    for (const d of defs) {
+      const b = document.createElement('div');
+      b.className = 'btn';
+      b.setAttribute('style', d.css);
+      b.textContent = d.label;
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        this.engine.input.trigger(d.id);
+      });
+      this.root.appendChild(b);
+    }
+  }
+
+  setStats(partial) { Object.assign(this.stats, partial); }
+
+  showBanner(text) { this.bannerText = text; this.banner = 2; }
+
+  update(dt) { this.banner = Math.max(0, this.banner - dt); }
+
+  render(r) {
+    const s = this.stats;
+    r.rect(3, 3, 120, 44, 'rgba(12,9,28,.8)');
+    r.ctx.strokeStyle = '#000';
+    r.ctx.strokeRect(3.5, 3.5, 119, 43);
+    this._row(r, 8, '#e0383c', s.hp / s.maxHp, `${s.hp}/${s.maxHp}`);
+    this._row(r, 20, '#9aa6bc', s.armor / s.maxArmor, `${s.armor}/${s.maxArmor}`);
+    this._row(r, 32, '#3a7bd5', s.energy / s.maxEnergy, `${Math.floor(s.energy)}/${s.maxEnergy}`);
+
+    const x = r.width - 62;
+    r.rect(x, 4, 58, 40, 'rgba(12,9,28,.8)');
+    r.ctx.strokeRect(x + 0.5, 4.5, 57, 39);
+    r.rect(x + 4, 10, 5, 5, '#ffd23a');
+    r.text(String(this.gold), x + 13, 15, { size: 9 });
+    r.text(`SALLE ${this.room}`, x + 29, 35, { color: '#d8d4ee', size: 7, align: 'center' });
+
+    if (this.banner > 0 && this.bannerText) {
+      r.ctx.globalAlpha = Math.min(1, this.banner * 2);
+      r.text(this.bannerText, r.width / 2, 48, { color: '#ffd23a', size: 14, align: 'center' });
+      r.ctx.globalAlpha = 1;
+    }
+  }
+
+  _row(r, y, color, ratio, label) {
+    r.rect(8, y + 1, 8, 8, color);
+    r.bar(20, y, 96, 10, ratio, color);
+    r.text(label, 68, y + 8, { size: 7, align: 'center' });
+  }
+};
+</script>
+<script>
+// Écran titre.
+window.VM = window.VM || {};
+VM.MenuScene = class MenuScene extends VM.Scene {
+  enter() { this.blink = 0; }
+
+  update(dt, input) {
+    this.blink += dt;
+    if (input.wasPressed('attack') || input.wasPressed('jump')) this.engine.switchTo('game');
+  }
+
+  render(r) {
+    r.text('VIRTUAL MIRROR', r.width / 2, r.height / 2 - 20, { color: '#7fd4ff', size: 22, align: 'center' });
+    r.text('Framework action RPG', r.width / 2, r.height / 2 + 2, { color: '#d8d4ee', size: 9, align: 'center' });
+    if (Math.floor(this.blink * 2) % 2 === 0) {
+      r.text('Appuie sur ⚔ ou ESPACE pour jouer', r.width / 2, r.height / 2 + 40, { color: '#ffd23a', size: 9, align: 'center' });
+    }
+  }
+};
+</script>
+<script>
+// Scène de jeu : sol, piliers, joueur (déplacement seul), HUD et bascule 2D/3D.
+// Pas de mécanique de combat : les actions sont seulement câblées pour l'extension.
+window.VM = window.VM || {};
+VM.GameScene = class GameScene extends VM.Scene {
+  enter() {
+    this.player = { x: 240, y: 180, z: 0, speed: 88, color: '#4f86e8' };
+    this.bounds = { x0: 20, y0: 20, x1: 460, y1: 420 };
+    this.pillars = [[150, 220], [330, 220], [240, 300]];
+    this.hud = new VM.HUD(this.engine);
+    this.hud.showBanner('SALLE 1');
+    this.engine.renderer.mode = '2d';
+  }
+
+  exit() { document.getElementById('ui').innerHTML = ''; }
+
+  update(dt, input) {
+    this.hud.update(dt);
+    const p = this.player;
+
+    p.x += input.axis.x * p.speed * dt;
+    p.y += input.axis.y * p.speed * dt;
+    p.x = Math.max(this.bounds.x0, Math.min(this.bounds.x1, p.x));
+    p.y = Math.max(this.bounds.y0, Math.min(this.bounds.y1, p.y));
+
+    if (input.wasPressed('toggleView')) {
+      const r = this.engine.renderer;
+      r.mode = r.mode === '2d' ? '3d' : '2d';
+      this.hud.showBanner(r.mode === '2d' ? 'SECTION 2D' : 'SECTION 3D');
+    }
+
+    if (input.wasPressed('pause')) this.engine.switchTo('menu');
+
+    // Points d'accroche pour les futures mécaniques
+    for (const a of ['attack', 'jump', 'roll', 'parry', 'skill']) {
+      if (input.wasPressed(a)) console.debug('[action]', a);
+    }
+
+    // Caméra qui suit le joueur, bornée au monde
+    const r = this.engine.renderer;
+    r.camera.x = Math.max(0, Math.min(480 - this.engine.width, p.x - this.engine.width / 2));
+    r.camera.y = Math.max(0, Math.min(440 - this.engine.height, p.y - this.engine.height / 2));
+  }
+
+  render(r) {
+    for (let i = this.bounds.x0; i < this.bounds.x1; i += 20) {
+      for (let j = this.bounds.y0; j < this.bounds.y1; j += 20) {
+        const p = r.project(i, j, 0);
+        r.rect(p.x, p.y, 20, 20, ((i + j) / 20) & 1 ? '#2b3f55' : '#27394f');
+      }
+    }
+    for (const [x, y] of this.pillars) {
+      const p = r.project(x, y, 0);
+      r.rect(p.x - 13, p.y - 13, 26, 26, '#b5803f');
+    }
+    r.placeholder(this.player.x, this.player.y, this.player.z, 6, this.player.color);
+    this.hud.render(r);
+  }
+};
+</script>
+<script>
+// Point d'entrée : crée le moteur, enregistre les scènes, démarre.
+window.VM = window.VM || {};
+(function main() {
+  const engine = new VM.Engine(document.getElementById('c'), 480, 270);
+  engine
+    .addScene('menu', new VM.MenuScene())
+    .addScene('game', new VM.GameScene());
+  engine.start('menu');
+  window.vm = engine; // accès console pour le débogage
+})();
+</script>
+</body>
+</html>
