@@ -1,28 +1,3 @@
-<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Virtual Mirror</title>
-<style>
-:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
-html,body{height:100%;margin:0;background:#0b0816;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Courier New",monospace}
-body{display:flex;align-items:center;justify-content:center}
-#g{position:relative;width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9}
-canvas{width:100%;height:100%;image-rendering:pixelated;display:block;background:#14102a}
-.b{position:absolute;aspect-ratio:1;border-radius:50%;border:.5vmin solid #0b0816;background:#3a4a7a;color:#fff;display:flex;align-items:center;justify-content:center;font-size:3.4vmin;box-shadow:inset 0 -.7vmin rgba(0,0,0,.35);opacity:.88;touch-action:none;cursor:pointer}
-#a{right:3%;bottom:5%;width:15%;background:#c8452e;font-size:6vmin}
-#j{right:4%;bottom:27%;width:9.5%}#r{right:15.5%;bottom:24%;width:9.5%;background:#2f7a5a}
-#s{right:19%;bottom:5%;width:9.5%;background:#2a62c8}#p{right:27%;bottom:19%;width:8%;background:#6a4aa8}
-#l{left:3%;bottom:40%;width:8%;background:#8a2a3a}#m{right:3%;top:30%;width:8%;background:#a8862a}
-#z{left:82.5%;top:1.5%;width:4%;background:#2a2440}
-#ov{position:absolute;inset:0;background:rgba(8,6,20,.93);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:3%;box-sizing:border-box}
-#ov h1{margin:0 0 1.5vmin;font-size:6vmin;color:#7fd4ff;text-shadow:.5vmin .5vmin #000}
-#ov p{font-size:2.3vmin;line-height:1.5;max-width:90%;margin:0 0 2vmin;color:#d8d4ee}
-#go{font:bold 3.4vmin "Courier New",monospace;padding:1.2vmin 4vmin;background:#e0a82e;border:.6vmin solid #000;color:#000;cursor:pointer;border-radius:1vmin}
-</style></head><body>
-<div id="g"><canvas id="c"></canvas>
-<div class="b" id="z" data-p="1">⏸</div>
-<div class="b" id="a" data-k="KeyJ">⚔</div><div class="b" id="j" data-k="Space">▲</div><div class="b" id="r" data-k="ShiftLeft">↻</div>
-<div class="b" id="s" data-k="KeyE">✦</div><div class="b" id="p" data-k="KeyK">🛡</div><div class="b" id="l" data-k="KeyL">◎</div><div class="b" id="m" data-k="KeyR">◐</div>
-<div id="ov"><h1 id="ot">VIRTUAL MIRROR</h1><p id="od"></p><button id="go">▶ JOUER</button></div></div>
-<script>
 const cv=document.getElementById('c'),c=cv.getContext('2d'),W=480,H=270,WW=600,WH=440,X0=20,Y0=20,X1=580,Y1=420,PI=Math.PI,rnd=Math.random;
 cv.width=W;cv.height=H;
 const K={},J={};
@@ -178,4 +153,3 @@ function hud(){
 let last=performance.now();
 function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;tm+=dt;if(!paused&&!over)upd(dt);render();for(const k in J)delete J[k];requestAnimationFrame(loop)}
 reset();show('VIRTUAL MIRROR',HELP,'▶ JOUER');requestAnimationFrame(loop);
-</script></body></html>
