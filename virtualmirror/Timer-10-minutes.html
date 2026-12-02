@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111019">
+  <title>Minuteur — 10 minutes</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      background: #fff;
+      color: #171717;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 24px;
+      background: #fff;
+    }
+
+    main {
+      width: min(100%, 380px);
+      text-align: center;
+    }
+
+    .dial {
+      position: relative;
+      width: 100%;
+      min-height: 130px;
+      margin: 0 auto 18px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      overflow: hidden;
+      border: 1px solid #292929;
+      border-radius: 24px;
+      background: #050507;
+      box-shadow: 0 10px 30px #0002;
+    }
+
+    .readout {
+      font-variant-numeric: tabular-nums;
+      font-size: clamp(2.5rem, 12vw, 3.75rem);
+      font-weight: 300;
+      letter-spacing: .04em;
+      color: #fff;
+    }
+
+    .progress-track {
+      width: min(100%, 230px);
+      height: 6px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: #3b3b3b;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: #a78bfa;
+      transition: width .1s linear;
+    }
+
+    .status {
+      min-height: 1.5em;
+      margin: 0 0 22px;
+      color: #555;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    button {
+      min-width: 128px;
+      min-height: 48px;
+      padding: 10px 20px;
+      border: 1px solid #a78bfa;
+      border-radius: 999px;
+      background: #a78bfa;
+      color: #171223;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      border-color: #d0d0d0;
+      background: #fff;
+      color: #222;
+    }
+
+    button:focus-visible {
+      outline: 3px solid #6d4cc3;
+      outline-offset: 3px;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      button { transition: background-color .15s ease, transform .15s ease; }
+      button:not(:disabled):active { transform: scale(.97); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="dial" id="dial" role="img" aria-label="Cadran noir du minuteur">
+      <output class="readout" id="time" aria-live="off">10:00</output>
+      <div class="progress-track" aria-hidden="true">
+        <div class="progress-fill" id="progress"></div>
+      </div>
+    </div>
+    <p class="status" id="status" aria-live="polite">Prêt</p>
+    <div class="controls">
+      <button id="toggle" type="button">Démarrer</button>
+      <button id="reset" class="secondary" type="button">Réinitialiser</button>
+    </div>
+  </main>
+  <script>
+    const duration = 10 * 60 * 1000;
+    const time = document.getElementById("time");
+    const status = document.getElementById("status");
+    const toggle = document.getElementById("toggle");
+    const reset = document.getElementById("reset");
+    const progress = document.getElementById("progress");
+
+    let remaining = duration;
+    let deadline = 0;
+    let intervalId = null;
+    let running = false;
+
+    function render() {
+      const seconds = Math.ceil(remaining / 1000);
+      const minutes = Math.floor(seconds / 60);
+      const rest = seconds % 60;
+      time.textContent = `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
+      progress.style.width = `${((duration - remaining) / duration) * 100}%`;
+    }
+
+    function finish() {
+      clearInterval(intervalId);
+      intervalId = null;
+      running = false;
+      remaining = 0;
+      render();
+      status.textContent = "Temps écoulé";
+      toggle.textContent = "Terminé";
+      toggle.disabled = true;
+    }
+
+    function tick() {
+      remaining = Math.max(0, deadline - performance.now());
+      render();
+      if (remaining === 0) finish();
+    }
+
+    toggle.addEventListener("click", () => {
+      if (running) {
+        remaining = Math.max(0, deadline - performance.now());
+        clearInterval(intervalId);
+        intervalId = null;
+        running = false;
+        toggle.textContent = "Reprendre";
+        status.textContent = "En pause";
+        render();
+        return;
+      }
+
+      running = true;
+      deadline = performance.now() + remaining;
+      toggle.textContent = "Pause";
+      status.textContent = "En cours";
+      intervalId = setInterval(tick, 100);
+      tick();
+    });
+
+    reset.addEventListener("click", () => {
+      clearInterval(intervalId);
+      intervalId = null;
+      running = false;
+      remaining = duration;
+      toggle.disabled = false;
+      toggle.textContent = "Démarrer";
+      status.textContent = "Prêt";
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>
